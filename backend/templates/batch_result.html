@@ -1,0 +1,79 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Resultado de lote</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1>Actualizador de Documentos Word - ARSA</h1>
+          <p>Herramienta interna para aplicar cambios de diseño y firma sin modificar contenido no seleccionado.</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      <section class="panel">
+        <div class="section-heading">
+          <span class="step-badge">OK</span>
+          <div>
+            <h2>Resultado del lote</h2>
+            <p>Operación ejecutada: {{ operation_label }}</p>
+          </div>
+        </div>
+        <div class="summary-grid">
+          <div><strong>{{ total }}</strong><span>total cargados</span></div>
+          <div><strong class="badge badge-yes">{{ exitosos }}</strong><span>exitosos</span></div>
+          <div><strong class="badge badge-warning">{{ con_advertencia }}</strong><span>con advertencia</span></div>
+          <div><strong class="badge badge-no">{{ omitidos }}</strong><span>omitidos</span></div>
+          <div><strong class="badge badge-no">{{ errores }}</strong><span>errores</span></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Reporte</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Documento original</th>
+                <th>Documento generado</th>
+                <th>Formato</th>
+                <th>Imágenes</th>
+                <th>Estado</th>
+                <th>Advertencias</th>
+                <th>Firma reemplazada</th>
+                <th>Error</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td>{{ row.documento_original }}</td>
+                  <td><span class="filename">{{ row.documento_generado or '-' }}</span></td>
+                  <td>{{ row.formato_detectado or '-' }}</td>
+                  <td>{{ row.imagenes_detectadas }}</td>
+                  <td>{{ row.estado }}</td>
+                  <td>{{ row.advertencias or '-' }}</td>
+                  <td>{{ row.firma_reemplazada or row.imagen_reemplazada or '-' }}</td>
+                  <td>{{ row.error or '-' }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="actions sticky-actions">
+        <a class="button" href="{{ url_for('download_generated', uid=uid, filename=zip_name) }}">Descargar ZIP</a>
+        <a class="button secondary" href="{{ url_for('download_generated', uid=uid, filename=report_json) }}">Descargar reporte JSON</a>
+        <a class="button secondary" href="{{ url_for('download_generated', uid=uid, filename=report_csv) }}">Descargar reporte CSV</a>
+        <a class="button secondary" href="{{ url_for('index') }}">Volver</a>
+      </div>
+    </main>
+  </body>
+</html>

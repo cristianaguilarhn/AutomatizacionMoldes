@@ -1,0 +1,115 @@
+﻿<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Documento generado</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1>Actualizador de Documentos Word - ARSA</h1>
+          <p>Herramienta interna de la Unidad de Tecnología para aplicar cambios de diseño y firma en documentos institucionales.</p>
+        </div>
+        <div class="topbar-meta">
+          <span>MVP interno</span>
+          <span>v1.0</span>
+          <span>Servidor activo</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      <section class="panel">
+        <div class="section-heading">
+          <span class="step-badge">OK</span>
+          <div>
+            <h2>Resultado de la operación</h2>
+            <p>El documento fue generado con nombre versionado y está listo para validación manual.</p>
+          </div>
+        </div>
+
+        <div class="summary-grid">
+          <div>
+            <strong>{{ result_summary.operation_label }}</strong>
+            <span>operación ejecutada</span>
+          </div>
+          <div>
+            <strong>{{ result_summary.documento_original }}</strong>
+            <span>documento original</span>
+          </div>
+          <div>
+            <strong class="filename">{{ result_summary.archivo_generado }}</strong>
+            <span>archivo generado</span>
+          </div>
+          <div>
+            <strong>v{{ result_summary.version_generada }}</strong>
+            <span>versión generada</span>
+          </div>
+          <div>
+            <strong class="badge {{ 'badge-yes' if result_summary.diseno_aplicado == 'sí' else 'badge-no' }}">{{ result_summary.diseno_aplicado }}</strong>
+            <span>diseño aplicado</span>
+          </div>
+          <div>
+            <strong class="badge {{ 'badge-yes' if result_summary.firma_aplicada == 'sí' else 'badge-no' }}">{{ result_summary.firma_aplicada }}</strong>
+            <span>firma aplicada</span>
+          </div>
+          <div>
+            <strong>{{ result_summary.modo_diseno }}</strong>
+            <span>modo de diseño usado</span>
+          </div>
+          <div>
+            <strong>{{ result_summary.ubicacion_firma }}</strong>
+            <span>ubicación de firma usada</span>
+          </div>
+          <div>
+            <strong>{{ result_summary.modo_firma_usado }}</strong>
+            <span>modo de firma usado</span>
+          </div>
+          <div>
+            <strong>{{ result_summary.imagen_reemplazada }}</strong>
+            <span>imagen reemplazada</span>
+          </div>
+        </div>
+      </section>
+
+      {% if warnings %}
+        <section class="panel">
+          <h2>Advertencias</h2>
+          <ul class="plain-list">
+            {% for warning in warnings %}
+              <li>{{ warning }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <h2>Checklist de validación manual</h2>
+        <ul class="check-list">
+          {% for item in checklist %}
+            <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      {% if logs %}
+        <section class="panel">
+          <h2>Registro técnico</h2>
+          <ul class="plain-list">
+            {% for log in logs %}
+              <li>{{ log }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <div class="actions sticky-actions">
+        <a class="button" href="{{ url_for('download_generated', uid=uid, filename=download.nombre_generado) }}">Descargar {{ download.nombre_generado }}</a>
+        <a class="button secondary" href="{{ url_for('index') }}">Volver</a>
+      </div>
+    </main>
+  </body>
+</html>

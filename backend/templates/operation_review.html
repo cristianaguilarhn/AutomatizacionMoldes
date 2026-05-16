@@ -1,0 +1,378 @@
+﻿<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Resumen de operación</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1>Actualizador de Documentos Word - ARSA</h1>
+          <p>Herramienta interna de la Unidad de Tecnología para aplicar cambios de diseño y firma en documentos institucionales.</p>
+        </div>
+        <div class="topbar-meta">
+          <span>MVP interno</span>
+          <span>v1.0</span>
+          <span>Servidor activo</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      {% if summary.warnings %}
+        <div class="alert alert-warning">
+          <strong>Advertencias</strong>
+          <ul>
+            {% for warning in summary.warnings %}
+              <li>{{ warning }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <section class="panel">
+        <div class="section-heading">
+          <span class="step-badge">1</span>
+          <div>
+            <h2>Resumen antes de aplicar</h2>
+            <p>Revise la operación, salida estimada y capas que serán modificadas.</p>
+          </div>
+        </div>
+
+        <div class="summary-grid">
+          <div>
+            <strong>{{ summary.operation_label }}</strong>
+            <span>operación seleccionada</span>
+          </div>
+          <div>
+            <strong class="badge {{ 'badge-yes' if summary.design_applied else 'badge-no' }}">{{ 'sí' if summary.design_applied else 'no' }}</strong>
+            <span>diseño aplicado</span>
+          </div>
+          <div>
+            <strong class="badge {{ 'badge-yes' if summary.signature_updated or summary.signature_inserted else 'badge-no' }}">{{ 'sí' if summary.signature_updated or summary.signature_inserted else 'no' }}</strong>
+            <span>firma aplicada</span>
+          </div>
+          {% if operation_config.design %}
+            <div>
+              <strong>{{ form_values.visual_mode or 'seguro' }}</strong>
+              <span>modo de diseño</span>
+            </div>
+          {% endif %}
+          {% if operation_config.signature_updated or operation_config.signature_inserted %}
+            <div>
+              <strong>{{ signature_data.location or '-' }}</strong>
+              <span>ubicación de firma</span>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Documento y salida</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Documento original</th>
+                <th>Archivo generado estimado</th>
+                <th>Operación</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for document in documents %}
+                {% set generated = generated_documents[loop.index0] if generated_documents and loop.index0 < generated_documents|length else none %}
+                <tr>
+                  <td>{{ document.filename }}</td>
+                  <td><span class="filename">{{ generated.nombre_generado if generated else '-' }}</span></td>
+                  <td>{{ summary.operation_label }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {% if is_batch %}
+        <section class="panel">
+          <h2>Validación previa del lote</h2>
+          <div class="summary-grid">
+            <div>
+              <strong>{{ documents|length }}</strong>
+              <span>documentos cargados</span>
+            </div>
+            <div>
+              <strong class="badge {{ 'badge-yes' if visual_setup_report or not operation_config.design else 'badge-no' }}">{{ 'sí' if visual_setup_report or not operation_config.design else 'no' }}</strong>
+              <span>molde visual cargado</span>
+            </div>
+            <div>
+              <strong class="badge {{ 'badge-yes' if signature_data.uploaded or not (operation_config.signature_updated or operation_config.signature_inserted) else 'badge-no' }}">{{ 'sí' if signature_data.uploaded or not (operation_config.signature_updated or operation_config.signature_inserted) else 'no' }}</strong>
+              <span>firma cargada</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Documento</th>
+                  <th>Formato</th>
+                  <th>Imágenes</th>
+                  <th>Candidata firma</th>
+                  <th>Estado</th>
+                  <th>Advertencia</th>
+                  <th>Salida estimada</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in dry_run %}
+                  <tr>
+                    <td>{{ row.documento }}</td>
+                    <td>{{ row.formato }}</td>
+                    <td>{{ row.imagenes }}</td>
+                    <td>{{ row.candidata_firma }}</td>
+                    <td><span class="badge {{ 'badge-yes' if row.estado == 'listo' else 'badge-warning' if row.estado == 'requiere revisión' else 'badge-no' }}">{{ row.estado }}</span></td>
+                    <td>{{ row.advertencia or '-' }}</td>
+                    <td><span class="filename">{{ row.salida_estimada }}</span></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      <div class="two-column">
+        <section class="panel">
+          <h2>Se modificará</h2>
+          {% if summary.modified_layers %}
+            <ul class="check-list">
+              {% for field in summary.modified_layers %}
+                <li>{{ field }}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">No hay capas marcadas para modificación.</p>
+          {% endif %}
+        </section>
+
+        <section class="panel">
+          <h2>No se tocará</h2>
+          <ul class="check-list protected">
+            {% for field in summary.protected_layers %}
+              <li>{{ field }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      </div>
+
+      {% if visual_setup_report %}
+        <section class="panel">
+          <h2>Revisión técnica de página</h2>
+          <div class="summary-grid">
+            <div>
+              <strong>{{ visual_setup_report.document.page_format }}</strong>
+              <span>formato documento original</span>
+            </div>
+            <div>
+              <strong>{{ visual_setup_report.visual_template.page_format }}</strong>
+              <span>formato molde visual</span>
+            </div>
+            <div>
+              <strong>{{ visual_setup_report.document.page_width_cm }} x {{ visual_setup_report.document.page_height_cm }} cm</strong>
+              <span>tamaño original</span>
+            </div>
+            <div>
+              <strong>{{ visual_setup_report.visual_template.page_width_cm }} x {{ visual_setup_report.visual_template.page_height_cm }} cm</strong>
+              <span>tamaño plantilla</span>
+            </div>
+            <div>
+              <strong>{{ visual_setup_report.document.usable_width_cm }} cm</strong>
+              <span>ancho útil original</span>
+            </div>
+            <div>
+              <strong>{{ visual_setup_report.visual_template.usable_width_cm }} cm</strong>
+              <span>ancho útil plantilla</span>
+            </div>
+          </div>
+        </section>
+      {% endif %}
+
+      <form class="panel flow" action="/apply-operation" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="uid" value="{{ uid }}">
+
+        {% if operation_config.design %}
+          <section class="subpanel">
+            <h2>Modo de diseño</h2>
+            <div class="field-group">
+              <label for="visual_mode">Aplicación visual</label>
+              <select id="visual_mode" name="visual_mode">
+                <option value="seguro" {% if (form_values.visual_mode or 'seguro') != 'completo' %}selected{% endif %}>seguro</option>
+                <option value="completo" {% if form_values.visual_mode == 'completo' %}selected{% endif %}>completo</option>
+              </select>
+            </div>
+          </section>
+        {% endif %}
+
+        {% if operation_config.signature_updated or operation_config.signature_inserted %}
+          <section class="subpanel">
+            <h2>Firma completa</h2>
+            <div class="two-column">
+              <div class="preview-card">
+                <h3>Firma detectada actualmente</h3>
+                {% if signature_previews.detected_signature_url %}
+                  <img class="signature-preview" src="{{ signature_previews.detected_signature_url }}" alt="Firma detectada">
+                  <p class="muted">Índice: {{ signature_previews.detected_signature_index }}</p>
+                {% else %}
+                  <p class="muted">No hay previsualización de firma detectada. Seleccione un Índice manual si corresponde.</p>
+                {% endif %}
+              </div>
+              <div class="preview-card">
+                <h3>Nueva firma a aplicar</h3>
+                {% if signature_previews.new_signature_url %}
+                  <img class="signature-preview" src="{{ signature_previews.new_signature_url }}" alt="Nueva firma">
+                {% else %}
+                  <p class="muted">No se cargó imagen nueva de firma.</p>
+                {% endif %}
+              </div>
+            </div>
+            {% if signature_previews.body_images %}
+              <div class="preview-strip">
+                {% for preview in signature_previews.body_images %}
+                  <div class="preview-thumb">
+                    {% if preview.url %}
+                      <img src="{{ preview.url }}" alt="Imagen {{ preview.index }}">
+                    {% endif %}
+                    <strong>Índice {{ preview.index }}</strong>
+                    <span>{{ preview.probable_type }} · {{ 'candidata' if preview.is_candidate else 'no candidata' }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+            
+            {% if (operation_type == 'CAMBIO_FIRMA' or operation_type == 'CAMBIO_DISENO_FIRMA') and image_diagnostics %}
+              <div class="alert alert-info">
+                <strong>Diagnóstico de imágenes detectadas:</strong>
+                <p>Se encontraron <strong>{{ image_diagnostics|length }}</strong> imagen(es) en el documento.</p>
+                {% if image_candidate_index is not none %}
+                  <p>Candidata a firma detectada: <strong>Imagen {{ image_candidate_index }}</strong> ({{ image_diagnostics[image_candidate_index].probable_type }})</p>
+                {% else %}
+                  <p style="color: #d32f2f;"><strong>Advertencia:</strong> No se detectó automáticamente una imagen de firma. Use "reemplazar_imagen_por_indice" y seleccione manualmente.</p>
+                {% endif %}
+              </div>
+              
+              <details style="margin-bottom: 1rem;">
+                <summary>Ver detalle de todas las imágenes</summary>
+                <table style="width: 100%; font-size: 0.85em; border-collapse: collapse;">
+                  <thead>
+                    <tr style="background-color: #f5f5f5;">
+                      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Índice</th>
+                      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Archivo</th>
+                      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Ubicación</th>
+                      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Tipo</th>
+                      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Dimensiones (mm)</th>
+                      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Texto cercano</th>
+                      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Candidata</th>
+                      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Razón</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for img in image_diagnostics %}
+                      <tr style="{% if img.index == image_candidate_index %}background-color: #e3f2fd;{% endif %}">
+                        <td style="padding: 8px; border: 1px solid #ddd;">{{ img.index }}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace; font-size: 0.8em;">{{ img.media_file or img.filename }}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd;">{{ img.location }}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd;"><strong>{{ img.probable_type }}</strong></td>
+                        <td style="padding: 8px; border: 1px solid #ddd;">{% if img.width_mm and img.height_mm %}{{ "%.0f" | format(img.width_mm) }} x {{ "%.0f" | format(img.height_mm) }}{% else %}-{% endif %}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; font-size: 0.8em;">{{ img.nearby_text[:50] }}...</td>
+                        <td style="padding: 8px; border: 1px solid #ddd;">{{ 'sí' if img.is_candidate else 'no' }}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; font-size: 0.8em;">{{ img.reason or '-' }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </details>
+            {% endif %}
+            
+            <div class="summary-grid">
+              <div>
+                <strong class="badge {{ 'badge-yes' if signature_data.uploaded else 'badge-no' }}">{{ 'sí' if signature_data.uploaded else 'no' }}</strong>
+                <span>imagen cargada</span>
+              </div>
+              <div>
+                <strong>{{ signature_data.location or '-' }}</strong>
+                <span>ubicación seleccionada</span>
+              </div>
+              <div>
+                <strong>{{ signature_data.placeholder or '{{FIRMA_AUTORIDAD}}' }}</strong>
+                <span>placeholder opcional</span>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field-group">
+                <label for="firma_file">Reemplazar imagen de firma completa</label>
+                <input id="firma_file" type="file" name="firma_file" accept=".png,.jpg,.jpeg">
+                <span class="muted">Actual: {{ signature_data.filename if signature_data.uploaded else 'sin archivo' }}</span>
+              </div>
+              <div class="field-group">
+                <label for="firma_ubicacion">Ubicación de firma</label>
+                <select id="firma_ubicacion" name="firma_ubicacion">
+                  <option value="automatico_reemplazar_firma_detectada" {% if (signature_data.location or 'automatico_reemplazar_firma_detectada') == 'automatico_reemplazar_firma_detectada' %}selected{% endif %}>automatico_reemplazar_firma_detectada</option>
+                  <option value="reemplazar_ultima_imagen_del_body" {% if signature_data.location in ('reemplazar_ultima_imagen_del_body', 'reemplazar_ultima_imagen_del_cuerpo') %}selected{% endif %}>reemplazar_ultima_imagen_del_body</option>
+                  <option value="reemplazar_imagen_por_indice" {% if signature_data.location == 'reemplazar_imagen_por_indice' %}selected{% endif %}>reemplazar_imagen_por_indice</option>
+                </select>
+              </div>
+              <div class="field-group" id="imagen_indice_group" style="display:none;">
+                <label for="firma_indice">Índice de imagen a reemplazar</label>
+                <input id="firma_indice" type="number" name="firma_indice" min="0" value="0">
+              </div>
+              <div class="field-group">
+                <label for="firma_placeholder">Placeholder opcional</label>
+                <input id="firma_placeholder" type="text" name="firma_placeholder" value="{{ signature_data.placeholder or '{{FIRMA_AUTORIDAD}}' }}">
+              </div>
+            </div>
+            
+            <div class="form-grid" style="margin-top: 1rem;">
+              <div class="field-group">
+                <label>
+                  <input type="checkbox" name="evitar_header_footer" checked> Evitar reemplazar en header/footer
+                </label>
+              </div>
+              <div class="field-group">
+                <label>
+                  <input type="checkbox" name="evitar_qr_logos" checked> Evitar reemplazar QR y logos
+                </label>
+              </div>
+            </div>
+          </section>
+        {% endif %}
+
+        <div class="actions">
+          <button type="submit">Aplicar operación</button>
+        </div>
+      </form>
+    </main>
+
+    <script>
+      const firmaUbicacionSelect = document.getElementById('firma_ubicacion');
+      const imagenIndiceGroup = document.getElementById('imagen_indice_group');
+
+      function updateSignatureOptions() {
+        if (firmaUbicacionSelect) {
+          const ubicacion = firmaUbicacionSelect.value;
+          if (imagenIndiceGroup) {
+            imagenIndiceGroup.style.display = ubicacion === 'reemplazar_imagen_por_indice' ? 'block' : 'none';
+          }
+        }
+      }
+
+      if (firmaUbicacionSelect) {
+        firmaUbicacionSelect.addEventListener('change', updateSignatureOptions);
+        updateSignatureOptions();
+      }
+    </script>
+  </body>
+</html>
+

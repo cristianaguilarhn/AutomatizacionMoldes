@@ -1,0 +1,275 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Revisar mapeo de variables</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1>Actualizador de Documentos Word - ARSA</h1>
+          <p>Herramienta interna de la Unidad de Tecnología para aplicar cambios de diseño y firma en documentos institucionales.</p>
+        </div>
+        <div class="topbar-meta">
+          <span>MVP interno</span>
+          <span>v1.0</span>
+          <span>Servidor activo</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+    <section class="intro-panel">
+      <h2>Revision de mapeo</h2>
+      <p>Revise y edite los valores extraidos del molde viejo antes de aplicarlos al molde nuevo.</p>
+    </section>
+
+    {% if warnings %}
+      <div class="alert alert-warning">
+        <strong>Advertencias</strong>
+        <ul>
+          {% for warning in warnings %}
+            <li>{{ warning.message }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <section>
+      <h2>Resumen de validacion</h2>
+      <div class="summary-grid">
+        <div>
+          <strong>{{ review_stats.automatic_completed }}</strong>
+          <span>completados automaticamente</span>
+        </div>
+        <div>
+          <strong>{{ review_stats.requires_review }}</strong>
+          <span>requieren revision</span>
+        </div>
+        <div>
+          <strong>{{ review_stats.manual_completed }}</strong>
+          <span>llenados manualmente</span>
+        </div>
+        <div>
+          <strong>{{ review_stats.empty_count }}</strong>
+          <span>siguen vacios</span>
+        </div>
+      </div>
+    </section>
+
+    {% if output_info %}
+      <section>
+        <h2>Salida estimada</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Nombre original</th>
+              <th>Nombre estimado generado</th>
+              <th>Operacion seleccionada</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>{{ output_info.nombre_original }}</td>
+              <td>{{ output_info.nombre_generado }}</td>
+              <td>{{ output_info.tipo_operacion }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+
+    <section>
+      <h2>Campos detectados en molde viejo</h2>
+      {% if old_fields %}
+        <table>
+          <thead>
+            <tr>
+              <th>Campo</th>
+              <th>Valor extraido</th>
+              <th>Origen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for field in old_fields %}
+              <tr>
+                <td>{{ field.name }}</td>
+                <td>{{ field.value or '-' }}</td>
+                <td>{{ field.sources|join(', ') }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p>No se detectaron campos en el molde viejo.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>Campos detectados en molde nuevo</h2>
+      {% if new_fields %}
+        <ul class="tag-list">
+          {% for field in new_fields %}
+            <li>{{ field }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No se detectaron placeholders en el molde nuevo.</p>
+      {% endif %}
+    </section>
+
+    {% if unmatched_old_fields %}
+      <section>
+        <h2>Campos sin coincidencia</h2>
+        <ul>
+          {% for item in unmatched_old_fields %}
+            <li>{{ item.old_name }}{% if item.old_value %}: {{ item.old_value }}{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    <form class="flow" action="/apply" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="uid" value="{{ uid }}">
+
+      <h2>Mapeo editable</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Campo detectado (molde viejo)</th>
+            <th>Valor extraido</th>
+            <th>Campo sugerido (molde nuevo)</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if mappings %}
+            {% for item in mappings %}
+              <tr>
+                <td>
+                  {{ item.old_name }}
+                  {% if item.sources %}
+                    <span class="muted">({{ item.sources|join(', ') }})</span>
+                  {% endif %}
+                </td>
+                <td><input type="text" name="old_value_{{ loop.index0 }}" value="{{ item.old_value }}"></td>
+                <td>
+                  <input
+                    type="text"
+                    name="new_name_{{ loop.index0 }}"
+                    value="{{ item.new_name }}"
+                    list="new-fields"
+                  >
+                </td>
+                <td>{{ item.status }} ({{ item.confidence }})</td>
+              </tr>
+              <input type="hidden" name="old_name_{{ loop.index0 }}" value="{{ item.old_name }}">
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="4">No se detectaron variables en el molde viejo.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+      <datalist id="new-fields">
+        {% for field in new_fields %}
+          <option value="{{ field }}">
+        {% endfor %}
+      </datalist>
+      <input type="hidden" name="mapping_count" value="{{ mappings|length }}">
+
+      <h2>Campos pendientes del molde nuevo</h2>
+      {% if pending_new_fields %}
+        <table>
+          <thead>
+            <tr>
+              <th>Campo</th>
+              <th>Valor manual</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for field in pending_new_fields %}
+              <tr>
+                <td>{{ field }}</td>
+                <td>
+                  <input
+                    type="text"
+                    name="pending_value_{{ loop.index0 }}"
+                    value="{{ manual_values.get(field, '') }}"
+                  >
+                </td>
+                <td>
+                  {% if manual_values.get(field, '') %}
+                    completado manualmente
+                  {% else %}
+                    pendiente de completar
+                  {% endif %}
+                </td>
+              </tr>
+              <input type="hidden" name="pending_name_{{ loop.index0 }}" value="{{ field }}">
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p>No hay campos pendientes del molde nuevo.</p>
+      {% endif %}
+      <input type="hidden" name="pending_count" value="{{ pending_new_fields|length }}">
+
+      {% if review_stats.empty_count > 0 %}
+        <div class="alert alert-warning">
+          <label class="inline-option">
+            <input type="checkbox" name="continue_with_empty" value="yes">
+            Confirmo que deseo generar el documento aunque queden campos vacios. Los placeholders vacios se conservaran en el documento final.
+          </label>
+        </div>
+      {% endif %}
+
+      <hr>
+      <h2>Imagenes y firmas</h2>
+      {% if image_count > 0 %}
+        <p>Se detectaron <strong>{{ image_count }} imagen(es)</strong> en el molde viejo:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Archivo</th>
+              <th>Tipo</th>
+              <th>Ubicacion aproximada</th>
+              <th>Texto cercano</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for signature in signatures %}
+              <tr>
+                <td>{{ signature.filename }}</td>
+                <td>{{ signature.hint }}</td>
+                <td>{{ signature.location }}</td>
+                <td>{{ signature.nearby_text or '-' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p>No se detectaron imagenes en el molde viejo.</p>
+      {% endif %}
+
+      <label>¿Desea actualizar las firmas holográficas?</label>
+      <select name="signature_action">
+        <option value="no" {% if not signature_data.uploaded %}selected{% endif %}>No, conservar las firmas existentes</option>
+        <option value="yes" {% if signature_data.uploaded %}selected{% endif %}>Si, subir nuevas firmas</option>
+        <option value="omit">Omitir firmas</option>
+      </select>
+      <label>Subir nueva firma (opcional):</label>
+      <input type="file" name="signature" accept="image/*">
+
+      <div class="actions">
+        <button type="submit">Generar documento final</button>
+      </div>
+    </form>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,182 @@
+﻿<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Actualizar documentos Word</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1>Actualizador de Documentos Word - ARSA</h1>
+          <p>Herramienta interna de la Unidad de Tecnología para aplicar cambios de diseño y firma en documentos institucionales.</p>
+        </div>
+        <div class="topbar-meta">
+          <span>MVP interno</span>
+          <span>v1.0</span>
+          <span>Servidor activo</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-shell">
+      {% if errors %}
+        <div class="alert alert-error">
+          <strong>Error</strong>
+          <ul>
+            {% for error in errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <form class="panel flow" action="/upload" method="post" enctype="multipart/form-data">
+        <div class="section-heading">
+          <span class="step-badge">1</span>
+          <div>
+            <h2>Operación</h2>
+            <p>Seleccione uno de los tres flujos disponibles.</p>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="operation_type">Operación a aplicar</label>
+          <select id="operation_type" name="operation_type">
+            {% for value, operation in operations.items() %}
+              <option
+                value="{{ value }}"
+                data-uses-design="{{ 'true' if operation.design else 'false' }}"
+                data-uses-signature="{{ 'true' if signature_operations.get(value) else 'false' }}"
+                {% if value == 'CAMBIO_DISENO' %}selected{% endif %}
+              >
+                {{ operation.label }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <section class="subpanel">
+          <div class="section-heading compact">
+            <span class="step-badge">2</span>
+            <div>
+              <h2>Documento original</h2>
+              <p>Documento Word al que se aplicará la operación.</p>
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="old_doc">Documento original o molde viejo (.docx)</label>
+            <input id="old_doc" type="file" name="old_doc" accept=".docx">
+          </div>
+          <div class="field-group">
+            <label for="document_files">Documentos para lote (.docx)</label>
+            <input id="document_files" type="file" name="document_files" multiple accept=".docx">
+            <span class="muted">Use este campo para procesar varios documentos con la misma operación.</span>
+          </div>
+        </section>
+
+        <section id="design-panel" class="subpanel">
+          <div class="section-heading compact">
+            <span class="step-badge">3</span>
+            <div>
+              <h2>Diseño visual</h2>
+              <p>Molde visual nuevo y modo de aplicación.</p>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="new_template">Molde visual nuevo (.docx)</label>
+              <input id="new_template" type="file" name="new_template" accept=".docx">
+            </div>
+            <div class="field-group">
+              <label for="visual_mode">Modo de diseño</label>
+              <select id="visual_mode" name="visual_mode">
+                <option value="seguro" selected>seguro</option>
+                <option value="completo">completo</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section id="signature-panel" class="subpanel">
+          <div class="section-heading compact">
+            <span class="step-badge">4</span>
+            <div>
+              <h2>Firma completa</h2>
+              <p>La imagen debe incluir firma, nombre, cargo y acuerdo/delegación si aplica.</p>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="firma_file">Imagen de firma completa</label>
+              <input id="firma_file" type="file" name="firma_file" accept=".png,.jpg,.jpeg">
+            </div>
+            <div class="field-group">
+              <label for="firma_ubicacion">Ubicación de firma</label>
+              <select id="firma_ubicacion" name="firma_ubicacion">
+                <option value="automatico_reemplazar_firma_detectada">automatico_reemplazar_firma_detectada</option>
+                <option value="reemplazar_ultima_imagen_del_body">reemplazar_ultima_imagen_del_body</option>
+                <option value="reemplazar_imagen_por_indice">reemplazar_imagen_por_indice</option>
+              </select>
+            </div>
+            <div class="field-group" id="imagen_indice_group" style="display:none;">
+              <label for="firma_indice">Índice de imagen a reemplazar</label>
+              <input id="firma_indice" type="number" name="firma_indice" min="0" value="0">
+              <span class="muted">Ver diagnóstico para obtener el Índice correcto</span>
+            </div>
+            <div class="field-group">
+              <label for="firma_placeholder">Placeholder opcional</label>
+              <input id="firma_placeholder" type="text" name="firma_placeholder" value="{{ '{{FIRMA_AUTORIDAD}}' }}">
+            </div>
+          </div>
+          <div class="form-grid" style="margin-top: 1rem;">
+            <div class="field-group">
+              <label>
+                <input type="checkbox" name="evitar_header_footer" checked> Evitar reemplazar en header/footer
+              </label>
+            </div>
+            <div class="field-group">
+              <label>
+                <input type="checkbox" name="evitar_qr_logos" checked> Evitar reemplazar QR y logos
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <div class="actions">
+          <button type="submit">Siguiente</button>
+        </div>
+      </form>
+    </main>
+
+    <script>
+      const operationSelect = document.getElementById('operation_type');
+      const designPanel = document.getElementById('design-panel');
+      const signaturePanel = document.getElementById('signature-panel');
+      const firmaUbicacionSelect = document.getElementById('firma_ubicacion');
+      const imagenIndiceGroup = document.getElementById('imagen_indice_group');
+
+      function updatePanels() {
+        const option = operationSelect.options[operationSelect.selectedIndex];
+        const usesDesign = option && option.dataset.usesDesign === 'true';
+        const usesSignature = option && option.dataset.usesSignature === 'true';
+        designPanel.hidden = !usesDesign;
+        signaturePanel.hidden = !usesSignature;
+      }
+
+      function updateSignatureOptions() {
+        const ubicacion = firmaUbicacionSelect.value;
+        imagenIndiceGroup.style.display = ubicacion === 'reemplazar_imagen_por_indice' ? 'block' : 'none';
+      }
+
+      operationSelect.addEventListener('change', updatePanels);
+      if (firmaUbicacionSelect) {
+        firmaUbicacionSelect.addEventListener('change', updateSignatureOptions);
+      }
+      updatePanels();
+      updateSignatureOptions();
+    </script>
+  </body>
+</html>
+
